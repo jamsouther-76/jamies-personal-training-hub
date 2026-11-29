@@ -11,7 +11,16 @@
 @media(max-width:850px){.shell{grid-template-columns:1fr}.sidebar{padding:15px;gap:12px}.brand{padding:2px 5px}.brand-mark{font-size:21px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;padding:9px 11px}.side-note{display:none}.main{padding:23px 16px}.stat{grid-column:span 6}.wide,.narrow{grid-column:1/-1}}
 @media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.top h1{font-size:29px}.stat{grid-column:span 6}.card{padding:16px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.exercise{grid-template-columns:1.5fr .7fr .7fr}.exercise .weight{grid-column:2/4}}
 @media print{body{background:white}.sidebar,.top,.no-print,.actions,.mini-actions{display:none!important}.shell{display:block}.main{padding:0;max-width:none}.card{box-shadow:none;border:0;padding:0}.print-area{display:block!important}.print-area table{min-width:0} .print-area th,.print-area td{font-size:11px}}
-</style>
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://siorwyiacgxapqmqzaod.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_gaOfnznJ6Jiw5cW78QdZeA_HCkZuSJe';
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+</script>
 </head>
 <body>
 <div class="shell">
