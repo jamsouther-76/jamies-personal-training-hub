@@ -55,6 +55,14 @@ body.print-invoice #invoiceBuilder{border:0;box-shadow:none;padding:0;grid-colum
 .sync-msg{margin-top:14px;font-size:13px;line-height:1.5;display:none;padding:10px 12px;border-radius:10px;background:var(--sage2);color:var(--sage)}.sync-msg.show{display:block}.sync-msg.err{background:#f6e3df;color:#8c3326}.sync-msg.ok{background:#dcefe0;color:#2f6b3d}
 @media(max-width:850px){.sync-box{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 11px}.sync-email{flex:1 1 100%;order:3}.sync-head{gap:10px}}
 @media print{.sync-box,#syncModal{display:none!important}}
+
+.cal-strip{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;background:var(--sage2);border-radius:12px;padding:11px 14px;margin-bottom:14px;font-size:13px}
+#calViews{margin-bottom:12px}
+.cal-frame-wrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+#gcalFrame{display:block;width:100%;height:680px;border:0}
+.cal-tip{font-size:12px;margin:12px 0 0}
+.section-head{flex-wrap:wrap}
+@media(max-width:639px){#gcalFrame{height:540px}.cal-strip{flex-direction:column}}
 </style>
 <script>if(location.hash.indexOf('#client-view=')===0)document.documentElement.classList.add('portal-mode');</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -81,6 +89,7 @@ if (!document.documentElement.classList.contains('portal-mode')) {
   <div class="brand"><div class="brand-mark">Jamie's<br>Personal Training Hub</div><small>Strength • Progress • Confidence</small></div>
   <nav class="nav" aria-label="Main navigation">
     <button class="active" data-page="dashboard"><span class="ico">⌂</span>Dashboard</button>
+    <button data-page="calendar"><span class="ico">▦</span>Schedule &amp; Calendar</button>
     <button data-page="clients"><span class="ico">♙</span>Client Profiles</button>
     <button data-page="programs"><span class="ico">▤</span>Workout Programs</button>
     <button data-page="progress"><span class="ico">↗</span>Measurements & Progress</button>
@@ -99,7 +108,7 @@ if (!document.documentElement.classList.contains('portal-mode')) {
       <div class="card stat"><div class="muted">Progress entries</div><div class="num" id="statProgress">0</div><div class="hint">Measurements logged</div></div>
       <div class="card stat"><div class="muted">Programs</div><div class="num" id="statPrograms">1</div><div class="hint">Foundational template ready</div></div>
       <div class="card wide"><h2>Recent training activity</h2><div id="recentActivity" class="empty">Your completed workouts will appear here.</div></div>
-      <div class="card narrow"><h2>Quick start</h2><div class="list"><button class="btn" onclick="openClientModal()">＋ Add a client profile</button><button class="btn" onclick="openWorkoutModal()">＋ Record a workout</button><button class="btn" onclick="showPage('progress')">＋ Add measurements</button><button class="btn" onclick="showPage('logs')">Print a training log →</button></div></div>
+      <div class="card narrow"><h2>Quick start</h2><div class="list"><button class="btn" onclick="openClientModal()">＋ Add a client profile</button><button class="btn" onclick="openWorkoutModal()">＋ Record a workout</button><button class="btn" onclick="showPage('progress')">＋ Add measurements</button><button class="btn" onclick="showPage('logs')">Print a training log →</button><button class="btn" onclick="showPage('calendar')">View Calendar →</button></div></div>
       <div class="card full" id="booking">
         <div class="eyebrow">Now accepting appointments</div>
         <h2>Book Your Personal Training Session</h2>
@@ -112,6 +121,15 @@ if (!document.documentElement.classList.contains('portal-mode')) {
         <p class="muted" style="font-size:12px;margin-top:12px">Choose the training option that fits your schedule. Booking opens securely on the Wix appointment calendar.</p>
       </div>
       <div class="card full"><h2>Your coaching approach</h2><p class="muted">Prioritize safe movement, sound technique, appropriate progression, consistency, and confidence. Adjust every program to the individual in front of you.</p></div>
+    </div>
+  </section>
+  <section id="calendar" class="page hidden">
+    <div class="section-head"><h2>Schedule &amp; Calendar</h2><div class="actions no-print"><a class="btn primary" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Personal+Training+%E2%80%94+&amp;location=Blue+Ridge+Fitness%2C+521+Mount+Lebanon+Church+Road%2C+Greer%2C+SC+29651" target="_blank" rel="noopener noreferrer" style="text-decoration:none">＋ New PT Session</a><a class="btn" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Google Calendar</a></div></div>
+    <div class="card">
+      <div class="cal-strip"><div><strong>Standing hours:</strong> Mon 1:00–5:00 PM ET · Tue–Fri 4:00–7:00 PM ET</div><div class="muted">Synced with jamsouther@gmail.com (private — visible only when signed into your Google account)</div></div>
+      <div class="seg no-print" id="calViews" role="group" aria-label="Calendar view"><button type="button" data-mode="WEEK">Week</button><button type="button" data-mode="MONTH">Month</button><button type="button" data-mode="AGENDA">Agenda</button></div>
+      <div class="cal-frame-wrap"><iframe id="gcalFrame" title="Jamie's Google Calendar" data-src="https://calendar.google.com/calendar/embed?src=jamsouther%40gmail.com&amp;ctz=America%2FNew_York&amp;mode=WEEK&amp;showTitle=0&amp;showPrint=0&amp;showCalendars=0&amp;bgcolor=%23ffffff" loading="lazy"></iframe></div>
+      <p class="muted cal-tip">Don't see your events on iPhone? Make sure you're signed into jamsouther@gmail.com in Safari (or tap Open Google Calendar above if Safari's Prevent Cross-Site Tracking hides embedded calendars).</p>
     </div>
   </section>
   <section id="clients" class="page hidden"><div class="section-head"><h2>Client Profiles</h2><button class="btn primary no-print" onclick="openClientModal()">＋ Add client</button></div><div class="card"><div id="clientList" class="list"></div></div></section>
@@ -181,7 +199,7 @@ function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now()+Mat
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&'+'quot;',"'":'&#39;'}[c]))}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));const titles={dashboard:['Welcome back, Coach Jamie','A clear view of your clients and their strength journeys.'],clients:['Client Profiles','Keep each client’s goals and training history organized.'],programs:['Workout Programs','Build a consistent foundation and progress with purpose.'],progress:['Measurements & Progress','Track meaningful changes over time.'],logs:['Printable Training Logs','Choose a client and print a clean workout record.'],invoices:['Invoices & Payments','Track sessions, balances, and send a clean invoice in seconds.']};document.getElementById('pageTitle').textContent=titles[p][0];document.getElementById('pageSub').textContent=titles[p][1];document.body.classList.remove('print-invoice','print-logs');if(p==='logs')renderLog()}
+function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));const titles={dashboard:['Welcome back, Coach Jamie','A clear view of your clients and their strength journeys.'],clients:['Client Profiles','Keep each client’s goals and training history organized.'],programs:['Workout Programs','Build a consistent foundation and progress with purpose.'],progress:['Measurements & Progress','Track meaningful changes over time.'],logs:['Printable Training Logs','Choose a client and print a clean workout record.'],invoices:['Invoices & Payments','Track sessions, balances, and send a clean invoice in seconds.'],calendar:['Schedule & Calendar','See your training sessions and availability from Google Calendar.']};document.getElementById('pageTitle').textContent=titles[p][0];document.getElementById('pageSub').textContent=titles[p][1];document.body.classList.remove('print-invoice','print-logs');if(p==='logs')renderLog();if(p==='calendar')ensureCalendar()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 function openModal(id){document.getElementById(id).classList.add('open')}
 function closeModal(id){document.getElementById(id).classList.remove('open')}
@@ -420,7 +438,23 @@ function initSync(){
  window.addEventListener('focus',maybePull);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybePull()});
 }
-if(PORTAL){renderPortal();document.querySelectorAll('.shell,.modal').forEach(n=>n.remove())}else{renderAll();initSync()}
+
+/* ===== Schedule & Calendar ===== */
+let calMode=null,calLoaded=false;
+function setCalendarMode(mode){
+ calMode=mode;
+ document.querySelectorAll('#calViews button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+ const f=document.getElementById('gcalFrame');if(!f)return;
+ const base='https://calendar.google.com/calendar/embed?src=jamsouther%40gmail.com&ctz=America%2FNew_York&mode='+mode+'&showTitle=0&showPrint=0&showCalendars=0&bgcolor=%23ffffff';
+ f.src=base;calLoaded=true
+}
+function initCalendar(){
+ const f=document.getElementById('gcalFrame');if(!f)return;
+ if(PORTAL){f.removeAttribute('data-src');return}
+ document.querySelectorAll('#calViews button').forEach(b=>b.addEventListener('click',()=>setCalendarMode(b.dataset.mode)));
+}
+function ensureCalendar(){if(PORTAL||calLoaded)return;setCalendarMode(calMode||(window.innerWidth<640?'AGENDA':'WEEK'))}
+if(PORTAL){renderPortal();document.querySelectorAll('.shell,.modal,.portal iframe').forEach(n=>n.remove())}else{renderAll();initSync();initCalendar()}
 </script>
 </body>
 </html>
