@@ -46,6 +46,15 @@ body.print-invoice .shell,body.print-logs .shell{display:block;min-height:0}
 body.print-invoice #invoiceBuilder{border:0;box-shadow:none;padding:0;grid-column:1/-1}body.print-invoice .invoice-sheet{border:0;padding:0;margin:0;max-width:none}body.print-invoice #invoices .grid{display:block}
 .print-only{display:block!important}.portal-mode body,.portal-mode{background:white}.portal{padding:0;max-width:none}.portal-head{margin-bottom:14px}.wk table{min-width:0}.wk th,.wk td{font-size:11px}.table-wrap{overflow:visible}
 @page{margin:14mm}}
+
+.sync-box{background:#314439;border:1px solid #4a6252;border-radius:12px;padding:11px 12px;display:grid;gap:8px;color:#e6ece6}
+.sync-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sync-title{font-weight:700;font-size:13px}
+.sync-email{font-size:11px;color:#c4d0c5;overflow-wrap:anywhere}
+.sync-actions{display:flex;flex-wrap:wrap;gap:6px}.sync-actions button{border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;background:#e8eee8;color:#26382e}.sync-actions button:hover{filter:brightness(.95)}
+.sync-pill{font-size:10px;white-space:nowrap}.sync-pill.synced{background:#dcefe0;color:#2f6b3d}.sync-pill.syncing{background:#f3e8d6;color:#8a5f2b}.sync-pill.needed,.sync-pill.setup{background:#f6e3df;color:#9b3a2e}.sync-pill.local{background:#e8eee8;color:#526b59}
+.sync-msg{margin-top:14px;font-size:13px;line-height:1.5;display:none;padding:10px 12px;border-radius:10px;background:var(--sage2);color:var(--sage)}.sync-msg.show{display:block}.sync-msg.err{background:#f6e3df;color:#8c3326}.sync-msg.ok{background:#dcefe0;color:#2f6b3d}
+@media(max-width:850px){.sync-box{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 11px}.sync-email{flex:1 1 100%;order:3}.sync-head{gap:10px}}
+@media print{.sync-box,#syncModal{display:none!important}}
 </style>
 <script>if(location.hash.indexOf('#client-view=')===0)document.documentElement.classList.add('portal-mode');</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -53,13 +62,16 @@ const SUPABASE_URL = 'https://siorwyiacgxapqmqzaod.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_gaOfnznJ6Jiw5cW78QdZeA_HCkZuSJe';
 
 let supabaseClient = null;
-try {
-  supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_ANON_KEY
-  );
-} catch (err) {
-  console.warn('Supabase client unavailable', err);
+// Never create the Supabase client (auth/sync) in Private Client Portal Mode.
+if (!document.documentElement.classList.contains('portal-mode')) {
+  try {
+    supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
+  } catch (err) {
+    console.warn('Supabase client unavailable', err);
+  }
 }
 </script>
 </head>
@@ -75,6 +87,7 @@ try {
     <button data-page="logs"><span class="ico">▧</span>Printable Training Logs</button>
     <button data-page="invoices"><span class="ico">$</span>Invoices & Payments</button>
   </nav>
+  <div class="sync-box no-print" id="syncBox"><div class="sync-head"><span class="sync-title">☁ Cloud Sync</span><span class="pill sync-pill local" id="syncPill">Local only</span></div><div class="sync-email" id="syncEmail">Your data is saved on this device only.</div><div class="sync-actions"><button type="button" id="syncSignInBtn" onclick="openSyncModal()">Sign in to sync</button><button type="button" id="syncNowBtn" class="hidden" onclick="syncNow()">Sync now</button><button type="button" id="syncOutBtn" class="hidden" onclick="syncSignOut()">Sign out</button></div></div>
   <div class="side-note">A thoughtful space to plan training, celebrate progress, and build lasting strength.<br><br><strong>Muscle is your retirement plan.</strong></div>
 </aside>
 <main class="main">
@@ -132,7 +145,7 @@ try {
 <div class="field full"><label>Goals</label><textarea name="goals" placeholder="Strength, mobility, cardiovascular fitness..."></textarea></div>
 <div class="field full"><label>Trainer notes (avoid unnecessary sensitive details)</label><textarea name="notes"></textarea></div></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('clientModal')">Cancel</button><button class="btn primary">Save client</button></div></form></div></div>
 <div class="modal" id="workoutModal"><div class="dialog"><div class="dialog-head"><h2>Record a workout</h2><button class="close" onclick="closeModal('workoutModal')">×</button></div><form id="workoutForm"><div class="form-grid"><div class="field"><label>Client *</label><select name="clientId" id="workoutClient" required></select></div><div class="field"><label>Date *</label><input name="date" type="date" required></div><div class="field"><label>Session / week</label><input name="session" placeholder="Session 1 • Week 1"></div><div class="field"><label>Workout focus</label><input name="focus" placeholder="Full body strength"></div></div><h3 style="margin-top:20px">Exercises</h3><div id="exerciseRows"></div><button type="button" class="btn no-print" style="margin-top:12px" onclick="addExercise()">＋ Add exercise</button><div class="field" style="margin-top:14px"><label>Session notes</label><textarea name="notes" placeholder="Technique, energy, modifications, next steps..."></textarea></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('workoutModal')">Cancel</button><button class="btn primary">Save workout</button></div></form></div></div>
-<div class="modal" id="progressModal"><div class="dialog"><div class="dialog-head"><h2>Add progress entry</h2><button class="close" onclick="closeModal('progressModal')">×</button></div><form id="progressForm"><div class="form-grid">
+<div class="modal" id="progressModal"><div class="dialog"><div class="dialog-head"><h2 id="progressModalTitle">Add progress entry</h2><button class="close" onclick="closeModal('progressModal')">×</button></div><form id="progressForm"><input type="hidden" name="editId" id="progressEditId"><div class="form-grid">
 <div class="field"><label>Client *</label><select name="clientId" id="progressClient" required></select></div><div class="field"><label>Date *</label><input name="date" type="date" required></div>
 <div class="sec-title">Vitals & Weight</div>
 <div class="field"><label>Weight (lb)</label><input name="weight" type="number" step=".1" inputmode="decimal"></div><div class="field"><label>Resting heart rate (bpm)</label><input name="rhr" type="number" inputmode="numeric"></div>
@@ -143,13 +156,19 @@ try {
 <div class="field"><label>Hips & glutes</label><input name="hipsGlutes" type="number" step=".1" inputmode="decimal"></div><div class="field"></div>
 <div class="field"><label>Right thigh</label><input name="rightThigh" type="number" step=".1" inputmode="decimal"></div><div class="field"><label>Left thigh</label><input name="leftThigh" type="number" step=".1" inputmode="decimal"></div>
 <div class="field"><label>Right calf</label><input name="rightCalf" type="number" step=".1" inputmode="decimal"></div><div class="field"><label>Left calf</label><input name="leftCalf" type="number" step=".1" inputmode="decimal"></div>
-<div class="field full"><label>Notes</label><textarea name="notes"></textarea></div></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('progressModal')">Cancel</button><button class="btn primary">Save entry</button></div></form></div></div>
-<div class="modal" id="sessionModal"><div class="dialog"><div class="dialog-head"><h2>Add session</h2><button class="close" onclick="closeModal('sessionModal')">×</button></div><form id="sessionForm"><div class="form-grid">
+<div class="field full"><label>Notes</label><textarea name="notes"></textarea></div></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('progressModal')">Cancel</button><button class="btn primary" id="progressSaveBtn">Save entry</button></div></form></div></div>
+<div class="modal" id="sessionModal"><div class="dialog"><div class="dialog-head"><h2 id="sessionModalTitle">Add session</h2><button class="close" onclick="closeModal('sessionModal')">×</button></div><form id="sessionForm"><input type="hidden" name="editId" id="sessionEditId"><div class="form-grid">
 <div class="field full"><label>Client *</label><input name="client" list="invClientList" required autocomplete="off" placeholder="Client name"><datalist id="invClientList"></datalist></div>
 <div class="field"><label>Date *</label><input name="date" type="date" required></div><div class="field"><label>Rate ($) *</label><input name="rate" type="number" step=".01" min="0" required inputmode="decimal" placeholder="45"></div>
 <div class="field full"><label>Description</label><input name="desc" value="Personal Training"></div>
-<div class="field"><label>Status</label><select name="status"><option>Unpaid</option><option>Paid</option></select></div></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('sessionModal')">Cancel</button><button class="btn primary">Save session</button></div></form></div></div>
+<div class="field"><label>Status</label><select name="status"><option>Unpaid</option><option>Paid</option></select></div></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('sessionModal')">Cancel</button><button class="btn primary" id="sessionSaveBtn">Save session</button></div></form></div></div>
 <div class="modal" id="editWorkoutModal"><div class="dialog"><div class="dialog-head"><h2>Edit workout</h2><button class="close" onclick="closeModal('editWorkoutModal')">×</button></div><form id="editWorkoutForm"><input type="hidden" name="id"><div class="form-grid"><div class="field"><label>Date *</label><input name="date" type="date" required></div><div class="field"><label>Session / week</label><input name="session"></div><div class="field full"><label>Workout focus</label><input name="focus"></div></div><h3 style="margin-top:20px">Exercises</h3><div id="editExerciseRows"></div><button type="button" class="btn no-print" style="margin-top:12px" onclick="addEditExercise()">＋ Add exercise</button><div class="field" style="margin-top:14px"><label>Session notes</label><textarea name="notes" placeholder="Technique, energy, modifications, next steps..."></textarea></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('editWorkoutModal')">Cancel</button><button class="btn primary">Save changes</button></div></form></div></div>
+<div class="modal" id="syncModal"><div class="dialog"><div class="dialog-head"><h2>Coach Cloud Sync</h2><button class="close" onclick="closeModal('syncModal')">×</button></div>
+<p class="muted" style="margin-top:0">Sign in to keep your clients, workouts, measurements, and invoices in sync between your iPhone and computer. Your data is private to your account. Client private links never need an account.</p>
+<div id="syncAccount" class="hidden"><p>Signed in as <strong id="syncAccountEmail"></strong>.</p></div>
+<form id="syncForm"><div class="form-grid"><div class="field full"><label for="syncEmailInput">Email</label><input id="syncEmailInput" type="email" placeholder="jamsouther@gmail.com" autocomplete="username"></div><div class="field full"><label for="syncPassword">Password</label><input id="syncPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password"></div></div>
+<div class="actions" style="margin-top:16px"><button class="btn primary" id="syncSignInBtnModal">Sign In</button><button type="button" class="btn" id="syncSignUpBtn">Create Coach Account</button></div></form>
+<div id="syncMsg" class="sync-msg" role="status" aria-live="polite"></div></div></div>
 <div id="clientPortal" class="portal"></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -157,9 +176,9 @@ const KEY='jamieHubV1';
 const PORTAL=readPortal();
 let db=PORTAL?{clients:[],workouts:[],progress:[],invoices:[]}:load();
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}d=d&&typeof d==='object'?d:{};d.clients=d.clients||[];d.workouts=d.workouts||[];d.progress=d.progress||[];if(!Array.isArray(d.invoices)){d.invoices=seedInvoices();try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}return d}
-function save(){if(PORTAL)return;localStorage.setItem(KEY,JSON.stringify(db));renderAll()}
+function save(){if(PORTAL)return;db.updatedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(db));renderAll();scheduleCloudPush()}
 function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())}
-function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]))}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));const titles={dashboard:['Welcome back, Coach Jamie','A clear view of your clients and their strength journeys.'],clients:['Client Profiles','Keep each client’s goals and training history organized.'],programs:['Workout Programs','Build a consistent foundation and progress with purpose.'],progress:['Measurements & Progress','Track meaningful changes over time.'],logs:['Printable Training Logs','Choose a client and print a clean workout record.'],invoices:['Invoices & Payments','Track sessions, balances, and send a clean invoice in seconds.']};document.getElementById('pageTitle').textContent=titles[p][0];document.getElementById('pageSub').textContent=titles[p][1];document.body.classList.remove('print-invoice','print-logs');if(p==='logs')renderLog()}
@@ -169,11 +188,12 @@ function closeModal(id){document.getElementById(id).classList.remove('open')}
 function clientOptions(target,selected){let s=document.getElementById(target);s.innerHTML='<option value="">Choose client</option>'+db.clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');if(selected)s.value=selected}
 function openClientModal(){document.getElementById('clientForm').reset();openModal('clientModal')}
 function openWorkoutModal(){if(!db.clients.length){toast('Add a client profile first.');showPage('clients');return}document.getElementById('workoutForm').reset();clientOptions('workoutClient');document.querySelector('#workoutForm [name=date]').value=today();document.getElementById('exerciseRows').innerHTML='';['Goblet squat','Chest press','Lat pulldown'].forEach(addExercise);openModal('workoutModal')}
-function openProgressModal(){if(!db.clients.length){toast('Add a client profile first.');showPage('clients');return}document.getElementById('progressForm').reset();clientOptions('progressClient');document.querySelector('#progressForm [name=date]').value=today();openModal('progressModal')}
+function openProgressModal(){if(!db.clients.length){toast('Add a client profile first.');showPage('clients');return}const pf=document.getElementById('progressForm');pf.reset();document.getElementById('progressEditId').value='';document.getElementById('progressModalTitle').textContent='Add progress entry';document.getElementById('progressSaveBtn').textContent='Save entry';clientOptions('progressClient');pf.elements.date.value=today();openModal('progressModal')}
+function editProgress(pid){const p=db.progress.find(x=>x.id===pid);if(!p)return;const f=document.getElementById('progressForm');f.reset();clientOptions('progressClient',p.clientId);if(p.clientId&&f.elements.clientId.value!==p.clientId){const o=document.createElement('option');o.value=p.clientId;o.textContent=nameFor(p.clientId);f.elements.clientId.appendChild(o);f.elements.clientId.value=p.clientId}document.getElementById('progressEditId').value=p.id;f.elements.date.value=p.date||today();f.elements.notes.value=p.notes||'';['weight','rhr','systolic','diastolic','chest','rightArm','leftArm','bellyButton','hipsGlutes','rightThigh','leftThigh','rightCalf','leftCalf'].forEach(k=>{const v=pv(p,k);f.elements[k].value=v===null?'':v});document.getElementById('progressModalTitle').textContent='Edit progress entry';document.getElementById('progressSaveBtn').textContent='Save changes';openModal('progressModal')}
 function addExercise(name=''){let row=document.createElement('div');row.className='exercise';row.innerHTML='<div class="field"><label>Exercise</label><input class="ex-name" placeholder="Exercise name" value="'+esc(name)+'"></div><div class="field"><label>Sets</label><input class="ex-sets" type="number" min="1" placeholder="3"></div><div class="field"><label>Reps</label><input class="ex-reps" placeholder="10"></div><div class="field weight"><label>Weight (lb)</label><input class="ex-weight" type="number" min="0" step=".5" placeholder="Used"></div><div class="field note"><label>Notes (optional)</label><input class="ex-note" placeholder="Cues, modifications..."></div>';document.getElementById('exerciseRows').appendChild(row)}
 document.getElementById('clientForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);db.clients.push({id:id(),name:f.get('name'),email:f.get('email'),phone:f.get('phone'),start:f.get('start'),goals:f.get('goals'),notes:f.get('notes'),created:today()});save();closeModal('clientModal');e.target.reset();toast('Client profile saved.')});
 document.getElementById('workoutForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);let exercises=[...document.querySelectorAll('#exerciseRows .exercise')].map(r=>({name:r.querySelector('.ex-name').value,sets:r.querySelector('.ex-sets').value,reps:r.querySelector('.ex-reps').value,weight:r.querySelector('.ex-weight').value,note:r.querySelector('.ex-note').value})).filter(x=>x.name.trim());db.workouts.push({id:id(),clientId:f.get('clientId'),date:f.get('date'),session:f.get('session'),focus:f.get('focus'),notes:f.get('notes'),exercises});save();closeModal('workoutModal');toast('Workout saved.')});
-document.getElementById('progressForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);let entry={id:id(),clientId:f.get('clientId'),date:f.get('date'),notes:f.get('notes')};['weight','rhr','systolic','diastolic','chest','rightArm','leftArm','bellyButton','hipsGlutes','rightThigh','leftThigh','rightCalf','leftCalf'].forEach(k=>{let v=String(f.get(k)??'').trim();if(v!=='')entry[k]=v});db.progress.push(entry);save();closeModal('progressModal');toast('Progress entry saved.')});
+document.getElementById('progressForm').addEventListener('submit',e=>{e.preventDefault();let f=new FormData(e.target);let editId=f.get('editId'),existing=editId?db.progress.find(x=>x.id===editId):null;let entry={id:existing?existing.id:id(),clientId:f.get('clientId'),date:f.get('date'),notes:f.get('notes')};['weight','rhr','systolic','diastolic','chest','rightArm','leftArm','bellyButton','hipsGlutes','rightThigh','leftThigh','rightCalf','leftCalf'].forEach(k=>{let v=String(f.get(k)??'').trim();if(v!=='')entry[k]=v});if(existing){if(existing.waist!==undefined&&entry.bellyButton===undefined&&!e.target.elements.bellyButton.value)delete existing.waist;db.progress[db.progress.indexOf(existing)]=entry}else db.progress.push(entry);save();closeModal('progressModal');document.getElementById('progressEditId').value='';toast(existing?'Progress entry updated.':'Progress entry saved.')});
 function nameFor(cid){return db.clients.find(c=>c.id===cid)?.name||'Unknown client'}
 function renderAll(){document.getElementById('statClients').textContent=db.clients.length;document.getElementById('statWorkouts').textContent=db.workouts.length;document.getElementById('statProgress').textContent=db.progress.length;document.getElementById('statPrograms').textContent='1';
 let cl=document.getElementById('clientList');cl.innerHTML=db.clients.length?db.clients.map(c=>'<div class="list-row"><div><strong>'+esc(c.name)+'</strong><small>'+esc(c.goals||'No goals added yet')+'</small></div><div class="mini-actions"><button onclick="clientHistory(\''+c.id+'\')">View history</button><button class="gold" onclick="shareLink(\''+c.id+'\')">Share Private Link</button><button class="gold" onclick="downloadClientCopy(\''+c.id+'\')">Download Client Copy</button><button onclick="deleteClient(\''+c.id+'\')">Delete</button></div></div>').join(''):'<div class="empty">No clients yet. Add your first client to get started.</div>';
@@ -216,7 +236,7 @@ function renderInvoices(){
  const fc=document.getElementById('invFilterClient');fillSelect(fc,names,'All clients');
  document.querySelectorAll('#invFilter button').forEach(b=>b.classList.toggle('on',b.dataset.filter===invFilter));
  let list=[...inv].filter(i=>(invFilter==='all'||(invFilter==='paid')===isPaid(i))&&(!fc.value||i.client===fc.value)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
- document.getElementById('invLog').innerHTML=list.length?'<table><thead><tr><th>Date</th><th>Client</th><th>Description</th><th class="num-r">Rate</th><th>Status</th><th></th></tr></thead><tbody>'+list.map(i=>'<tr><td>'+esc(fmtDate(i.date))+'</td><td>'+esc(i.client)+'</td><td>'+esc(i.desc)+'</td><td class="num-r">'+money(i.rate)+'</td><td><span class="pill '+(isPaid(i)?'paid':'unpaid')+'">'+(isPaid(i)?'Paid':'Unpaid')+'</span></td><td><div class="mini-actions"><button data-act="toggle" data-id="'+esc(i.id)+'">'+(isPaid(i)?'Mark Unpaid':'Mark Paid')+'</button><button class="danger" data-act="del" data-id="'+esc(i.id)+'">Delete</button></div></td></tr>').join('')+'</tbody></table>':'<div class="empty">No sessions match these filters.</div>';
+ document.getElementById('invLog').innerHTML=list.length?'<table><thead><tr><th>Date</th><th>Client</th><th>Description</th><th class="num-r">Rate</th><th>Status</th><th></th></tr></thead><tbody>'+list.map(i=>'<tr><td>'+esc(fmtDate(i.date))+'</td><td>'+esc(i.client)+'</td><td>'+esc(i.desc)+'</td><td class="num-r">'+money(i.rate)+'</td><td><span class="pill '+(isPaid(i)?'paid':'unpaid')+'">'+(isPaid(i)?'Paid':'Unpaid')+'</span></td><td><div class="mini-actions"><button data-act="edit" data-id="'+esc(i.id)+'">Edit</button><button data-act="toggle" data-id="'+esc(i.id)+'">'+(isPaid(i)?'Mark Unpaid':'Mark Paid')+'</button><button class="danger" data-act="del" data-id="'+esc(i.id)+'">Delete</button></div></td></tr>').join('')+'</tbody></table>':'<div class="empty">No sessions match these filters.</div>';
  const dl=document.getElementById('invClientList');dl.innerHTML=[...new Set([...db.clients.map(c=>c.name),...names])].map(n=>'<option value="'+esc(n)+'">').join('');
  fillSelect(document.getElementById('invClient'),names);
  renderInvoicePreview();
@@ -253,10 +273,12 @@ function invoiceText(){
  L.push('',INV_SOLE);return L.join('\n')
 }
 function copyInvoiceText(){const t=invoiceText();if(!t){toast('Add a session first.');return}copyText(t,'Text invoice copied.')}
-function openSessionModal(){const f=document.getElementById('sessionForm');f.reset();f.elements.date.value=today();f.elements.desc.value='Personal Training';openModal('sessionModal')}
-document.getElementById('sessionForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target.elements;const client=f.client.value.trim();if(!client)return;db.invoices.push({id:id(),client,date:f.date.value,desc:f.desc.value.trim()||'Personal Training',rate:Number(f.rate.value)||0,status:f.status.value==='Paid'?'Paid':'Unpaid'});save();closeModal('sessionModal');toast('Session added.')});
+function openSessionModal(){const f=document.getElementById('sessionForm');f.reset();document.getElementById('sessionEditId').value='';document.getElementById('sessionModalTitle').textContent='Add session';document.getElementById('sessionSaveBtn').textContent='Save session';f.elements.date.value=today();f.elements.desc.value='Personal Training';openModal('sessionModal')}
+function editSession(sid){const s=db.invoices.find(x=>x.id===sid);if(!s)return;const f=document.getElementById('sessionForm');f.reset();document.getElementById('sessionEditId').value=s.id;f.elements.client.value=s.client||'';f.elements.date.value=s.date||today();f.elements.desc.value=s.desc||'';f.elements.rate.value=s.rate??'';f.elements.status.value=isPaid(s)?'Paid':'Unpaid';document.getElementById('sessionModalTitle').textContent='Edit session';document.getElementById('sessionSaveBtn').textContent='Save changes';openModal('sessionModal')}
+document.getElementById('sessionForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target.elements;const client=f.client.value.trim();if(!client)return;const data={client,date:f.date.value,desc:f.desc.value.trim()||'Personal Training',rate:Number(f.rate.value)||0,status:f.status.value==='Paid'?'Paid':'Unpaid'};const editId=f.editId.value,existing=editId?db.invoices.find(x=>x.id===editId):null;if(existing)Object.assign(existing,data);else db.invoices.push(Object.assign({id:id()},data));save();closeModal('sessionModal');document.getElementById('sessionEditId').value='';toast(existing?'Session updated.':'Session added.')});
 document.getElementById('invoices').addEventListener('click',e=>{const b=e.target.closest('[data-act],[data-filter]');if(!b)return;if(b.dataset.filter){invFilter=b.dataset.filter;renderInvoices();return}
  const act=b.dataset.act;
+ if(act==='edit'){editSession(b.dataset.id);return}
  if(act==='toggle'){const i=db.invoices.find(x=>x.id===b.dataset.id);if(i){i.status=isPaid(i)?'Unpaid':'Paid';save();toast(i.status==='Paid'?'Marked paid.':'Marked unpaid.')}}
  else if(act==='del'){if(confirm('Delete this session?')){db.invoices=db.invoices.filter(x=>x.id!==b.dataset.id);save();toast('Session deleted.')}}
  else if(act==='invoice'){document.getElementById('invClient').value=b.dataset.client;document.getElementById('invScope').value='unpaid';renderInvoicePreview();document.getElementById('invoiceBuilder').scrollIntoView({behavior:'smooth',block:'start'})}});
@@ -274,7 +296,7 @@ function progressCard(x){
  const w=pv(x,'weight');if(w!==null)chips.push(chip('Weight',w+' lb'));
  const r=pv(x,'rhr');if(r!==null)chips.push(chip('Resting HR',r+' bpm'));
  BODY_FIELDS.forEach(([k,l])=>{const v=pv(x,k);if(v!==null)chips.push(chip(l,v+' in'))});
- return '<div class="entry"><div class="entry-head"><div><strong>'+esc(nameFor(x.clientId))+'</strong> <span class="muted">· '+esc(fmtDate(x.date))+'</span></div><div class="mini-actions no-print"><button class="danger" onclick="deleteProgress(\''+esc(x.id)+'\')">Delete</button></div></div>'+(chips.length?'<div class="chips">'+chips.join('')+'</div>':'<div class="muted">No measurements recorded for this entry.</div>')+(x.notes?'<p class="enote"><strong>Notes:</strong> '+esc(x.notes)+'</p>':'')+'</div>'
+ return '<div class="entry"><div class="entry-head"><div><strong>'+esc(nameFor(x.clientId))+'</strong> <span class="muted">· '+esc(fmtDate(x.date))+'</span></div><div class="mini-actions no-print"><button onclick="editProgress(\''+esc(x.id)+'\')">Edit</button><button class="danger" onclick="deleteProgress(\''+esc(x.id)+'\')">Delete</button></div></div>'+(chips.length?'<div class="chips">'+chips.join('')+'</div>':'<div class="muted">No measurements recorded for this entry.</div>')+(x.notes?'<p class="enote"><strong>Notes:</strong> '+esc(x.notes)+'</p>':'')+'</div>'
 }
 function renderProgress(){
  const sel=document.getElementById('progressFilter');const cur=sel.value;sel.innerHTML='<option value="">All clients</option>'+db.clients.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');if(db.clients.some(c=>c.id===cur))sel.value=cur;
@@ -298,7 +320,107 @@ function renderPortal(){
  document.title=PORTAL.client+" – Workouts | Jamie's Personal Training Hub";
  el.innerHTML=head+'<div class="eyebrow">Client workout plan</div><h1>'+esc(PORTAL.client)+'</h1><div class="muted">Prepared '+esc(fmtDate(PORTAL.generatedAt))+'</div><div class="no-print" style="margin:14px 0 22px"><button class="btn primary" onclick="window.print()">Print My Workouts</button></div>'+clientTables(PORTAL.workouts)
 }
-if(PORTAL){renderPortal();document.querySelectorAll('.shell,.modal').forEach(n=>n.remove())}else{renderAll()}
+
+/* ===== Cloud Sync (Supabase) — coach mode only ===== */
+const SYNC_LABELS={local:'Local only',syncing:'Syncing…',synced:'Cloud synced',needed:'Sync needed',setup:'Setup needed'};
+const cloud={user:null,state:'local',timer:null,lastPull:0,chain:Promise.resolve(),error:''};
+function normalizeDb(d){d=d&&typeof d==='object'?d:{};['clients','workouts','progress','invoices'].forEach(k=>{if(!Array.isArray(d[k]))d[k]=[]});return d}
+function isEmptyData(d){return !d||typeof d!=='object'||Object.keys(d).length===0}
+function isMissingTable(e){const s=((e&&e.code)||'')+' '+((e&&e.message)||'');return /PGRST205|42P01|schema cache|does not exist|could not find the table/i.test(s)}
+function friendlyErr(e){
+ if(isMissingTable(e))return 'The cloud table (hub_state) has not been created yet. Open your Supabase project → SQL Editor, paste the contents of supabase-setup.sql, click Run, then tap Sync now. Your data is safe on this device.';
+ const m=(e&&e.message)||String(e||'Unknown error');
+ if(/invalid login/i.test(m))return 'That email or password did not match. Try again, or choose Create Coach Account if this is your first time.';
+ if(/not confirmed/i.test(m))return 'Please confirm your email first — open the Supabase confirmation link in your inbox, then tap Sign In.';
+ if(/already (been )?registered/i.test(m))return 'An account with that email already exists. Use Sign In instead.';
+ if(/password/i.test(m)&&/(least|short|weak|characters)/i.test(m))return 'Password is too short — use at least 6 characters.';
+ if(/rate limit/i.test(m))return 'Too many attempts. Please wait a minute and try again.';
+ if(/failed to fetch|network|load failed/i.test(m))return 'Could not reach the cloud. Check your connection — your data is safe on this device and will sync when you are back online.';
+ return m}
+function setSyncMsg(t,kind){const el=document.getElementById('syncMsg');if(!el)return;el.textContent=t||'';el.className='sync-msg'+(t?' show':'')+(kind?' '+kind:'')}
+function renderSync(){
+ const pill=document.getElementById('syncPill');if(!pill)return;
+ pill.textContent=SYNC_LABELS[cloud.state];pill.className='pill sync-pill '+cloud.state;
+ document.getElementById('syncEmail').textContent=cloud.user?cloud.user.email:'Your data is saved on this device only.';
+ document.getElementById('syncSignInBtn').classList.toggle('hidden',!!cloud.user);
+ document.getElementById('syncNowBtn').classList.toggle('hidden',!cloud.user);
+ document.getElementById('syncOutBtn').classList.toggle('hidden',!cloud.user);
+}
+function setSyncState(s){cloud.state=s;renderSync()}
+function syncFail(e){cloud.error=friendlyErr(e);setSyncState(isMissingTable(e)?'setup':'needed');if(document.getElementById('syncModal').classList.contains('open'))setSyncMsg(cloud.error,'err')}
+function runSync(fn){cloud.chain=cloud.chain.catch(()=>{}).then(fn).catch(syncFail);return cloud.chain}
+function applyCloud(row){db=normalizeDb(row.data);db.updatedAt=row.updated_at;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}renderAll()}
+async function cloudPush(){
+ if(!cloud.user||!supabaseClient)return;
+ clearTimeout(cloud.timer);cloud.timer=null;
+ if(!db.updatedAt){db.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+ setSyncState('syncing');
+ const stamp=db.updatedAt;
+ const {error}=await supabaseClient.from('hub_state').upsert({user_id:cloud.user.id,data:db,updated_at:stamp},{onConflict:'user_id'});
+ if(error){syncFail(error);return}
+ cloud.error='';if(!cloud.timer)setSyncState('synced')
+}
+async function cloudPull(){
+ if(!cloud.user||!supabaseClient||cloud.timer)return;
+ setSyncState('syncing');cloud.lastPull=Date.now();
+ const {data:row,error}=await supabaseClient.from('hub_state').select('data,updated_at').eq('user_id',cloud.user.id).maybeSingle();
+ if(error){syncFail(error);return}
+ if(!row||isEmptyData(row.data)){await cloudPush();return}
+ const cloudT=Date.parse(row.updated_at)||0,localT=db.updatedAt?Date.parse(db.updatedAt):0;
+ if(!localT||cloudT>localT){applyCloud(row);cloud.error='';setSyncState('synced')}
+ else if(localT>cloudT){await cloudPush()}
+ else{cloud.error='';setSyncState('synced')}
+}
+function scheduleCloudPush(){if(!cloud.user)return;setSyncState('syncing');clearTimeout(cloud.timer);cloud.timer=setTimeout(()=>{runSync(cloudPush)},500)}
+function handleSession(session){
+ if(!session||!session.user){cloud.user=null;clearTimeout(cloud.timer);cloud.timer=null;cloud.error='';setSyncState('local');return Promise.resolve()}
+ if(cloud.user&&cloud.user.id===session.user.id){cloud.user=session.user;renderSync();return cloud.chain}
+ cloud.user=session.user;renderSync();return runSync(cloudPull)
+}
+function maybePull(){if(!cloud.user||cloud.timer||document.hidden)return;if(Date.now()-cloud.lastPull<15000)return;runSync(cloudPull)}
+function openSyncModal(){
+ document.getElementById('syncForm').classList.toggle('hidden',!!cloud.user);
+ document.getElementById('syncAccount').classList.toggle('hidden',!cloud.user);
+ document.getElementById('syncAccountEmail').textContent=cloud.user?cloud.user.email:'';
+ setSyncMsg(cloud.state==='setup'||cloud.state==='needed'?cloud.error:'',cloud.error?'err':'');
+ document.getElementById('syncPassword').value='';
+ openModal('syncModal');if(!cloud.user)document.getElementById('syncEmailInput').focus()
+}
+function syncNow(){
+ if(!cloud.user){openSyncModal();return}
+ const p=cloud.timer?runSync(cloudPush):(cloud.lastPull=0,runSync(cloudPull));
+ p.then(()=>{if(cloud.state==='synced')toast('Cloud synced.');else{toast(cloud.state==='setup'?'Cloud setup needed.':'Sync failed — will retry.');if(cloud.state==='setup')openSyncModal()}})
+}
+async function syncSignOut(){try{if(supabaseClient)await supabaseClient.auth.signOut()}catch(e){}handleSession(null);toast('Signed out. Your data stays on this device.')}
+async function syncAuth(mode){
+ if(!supabaseClient){setSyncMsg('Cloud sync is unavailable right now (the Supabase library could not load). You can keep working locally.','err');return}
+ const email=document.getElementById('syncEmailInput').value.trim(),pw=document.getElementById('syncPassword').value;
+ if(!email||!pw){setSyncMsg('Enter your email and password.','err');return}
+ if(pw.length<6){setSyncMsg('Password is too short — use at least 6 characters.','err');return}
+ const btns=[document.getElementById('syncSignInBtnModal'),document.getElementById('syncSignUpBtn')];btns.forEach(b=>b.disabled=true);
+ setSyncMsg(mode==='up'?'Creating your coach account…':'Signing in…','');
+ try{
+  const res=mode==='up'?await supabaseClient.auth.signUp({email,password:pw}):await supabaseClient.auth.signInWithPassword({email,password:pw});
+  if(res.error){setSyncMsg(friendlyErr(res.error),'err');return}
+  if(!res.data||!res.data.session){setSyncMsg('Account created. Check '+email+' for a confirmation link from Supabase, confirm it, then come back and tap Sign In.','ok');return}
+  setSyncMsg('Signed in. Syncing your data…','');
+  await handleSession(res.data.session);
+  if(cloud.state==='synced'){setSyncMsg('Cloud synced ✓','ok');setTimeout(()=>closeModal('syncModal'),900);toast('Cloud sync is on.')}
+  else{setSyncMsg(cloud.error||'Signed in, but the first sync did not finish. Tap Sync now to retry.','err')}
+ }catch(e){setSyncMsg(friendlyErr(e),'err')}
+ finally{btns.forEach(b=>b.disabled=false);document.getElementById('syncPassword').value=''}
+}
+function initSync(){
+ renderSync();
+ document.getElementById('syncForm').addEventListener('submit',e=>{e.preventDefault();syncAuth('in')});
+ document.getElementById('syncSignUpBtn').addEventListener('click',()=>syncAuth('up'));
+ if(!supabaseClient)return;
+ supabaseClient.auth.getSession().then(r=>handleSession(r&&r.data&&r.data.session)).catch(()=>{});
+ supabaseClient.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(ev==='SIGNED_OUT')handleSession(null);else if(session)handleSession(session)},0)});
+ window.addEventListener('focus',maybePull);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybePull()});
+}
+if(PORTAL){renderPortal();document.querySelectorAll('.shell,.modal').forEach(n=>n.remove())}else{renderAll();initSync()}
 </script>
 </body>
 </html>
