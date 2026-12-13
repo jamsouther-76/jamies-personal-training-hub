@@ -80,6 +80,8 @@ body.print-invoice #invoiceBuilder{border:0;box-shadow:none;padding:0;grid-colum
 .sched-notes{flex:1 1 100%;font-size:13px;color:var(--muted);margin:0}
 .rate-row{display:flex;gap:6px;align-items:center}.rate-row .btn{padding:9px 11px}.rate-row input{flex:1;min-width:0}
 @media(max-width:520px){.sched-actions{justify-content:flex-start;width:100%}}
+
+.link-btn{border:0;background:none;padding:2px 0;color:var(--sage);font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 </style>
 <script>if(location.hash.indexOf('#client-view=')===0)document.documentElement.classList.add('portal-mode');</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -204,11 +206,12 @@ if (!document.documentElement.classList.contains('portal-mode')) {
 <div class="field full"><label>Description</label><input name="desc" value="Personal Training"></div>
 <div class="field"><label>Status</label><select name="status"><option>Unpaid</option><option>Paid</option></select></div></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('sessionModal')">Cancel</button><button class="btn primary" id="sessionSaveBtn">Save session</button></div></form></div></div>
 <div class="modal" id="editWorkoutModal"><div class="dialog"><div class="dialog-head"><h2>Edit workout</h2><button class="close" onclick="closeModal('editWorkoutModal')">×</button></div><form id="editWorkoutForm"><input type="hidden" name="id"><div class="form-grid"><div class="field"><label>Date *</label><input name="date" type="date" required></div><div class="field"><label>Session / week</label><input name="session"></div><div class="field full"><label>Workout focus</label><input name="focus"></div></div><h3 style="margin-top:20px">Exercises</h3><div id="editExerciseRows"></div><button type="button" class="btn no-print" style="margin-top:12px" onclick="addEditExercise()">＋ Add exercise</button><div class="field" style="margin-top:14px"><label>Session notes</label><textarea name="notes" placeholder="Technique, energy, modifications, next steps..."></textarea></div><div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('editWorkoutModal')">Cancel</button><button class="btn primary">Save changes</button></div></form></div></div>
-<div class="modal" id="syncModal"><div class="dialog"><div class="dialog-head"><h2>Coach Cloud Sync</h2><button class="close" onclick="closeModal('syncModal')">×</button></div>
+<div class="modal" id="syncModal"><div class="dialog"><div class="dialog-head"><h2 id="syncModalTitle">Coach Cloud Sync</h2><button class="close" onclick="closeModal('syncModal')">×</button></div>
 <p class="muted" style="margin-top:0">Sign in to keep your clients, workouts, measurements, and invoices in sync between your iPhone and computer. Your data is private to your account. Client private links never need an account.</p>
 <div id="syncAccount" class="hidden"><p>Signed in as <strong id="syncAccountEmail"></strong>.</p></div>
 <form id="syncForm"><div class="form-grid"><div class="field full"><label for="syncEmailInput">Email</label><input id="syncEmailInput" type="email" placeholder="jamsouther@gmail.com" autocomplete="username"></div><div class="field full"><label for="syncPassword">Password</label><input id="syncPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password"></div></div>
-<div class="actions" style="margin-top:16px"><button class="btn primary" id="syncSignInBtnModal">Sign In</button><button type="button" class="btn" id="syncSignUpBtn">Create Coach Account</button></div></form>
+<div class="actions" style="margin-top:16px"><button class="btn primary" id="syncSignInBtnModal">Sign In</button><button type="button" class="btn" id="syncSignUpBtn">Create Coach Account</button></div><div style="margin-top:10px"><button type="button" class="link-btn" id="syncForgotBtn">Forgot password?</button></div></form>
+<form id="syncResetForm" class="hidden"><p class="muted" style="margin-top:0">Choose a new password for your coach account (at least 6 characters).</p><div class="form-grid"><div class="field full"><label for="syncNewPassword">New password</label><input id="syncNewPassword" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div><div class="field full"><label for="syncConfirmPassword">Confirm new password</label><input id="syncConfirmPassword" type="password" placeholder="Type it again" autocomplete="new-password"></div></div><div class="actions" style="margin-top:16px"><button class="btn primary" id="syncSaveNewBtn">Save New Password</button><button type="button" class="btn" id="syncResetCancelBtn">Cancel</button></div></form>
 <div id="syncMsg" class="sync-msg" role="status" aria-live="polite"></div></div></div>
 <div class="modal" id="scheduleModal"><div class="dialog"><div class="dialog-head"><h2 id="scheduleModalTitle">Book PT session</h2><button class="close" onclick="closeModal('scheduleModal')">×</button></div><form id="scheduleForm"><input type="hidden" name="editId" id="scheduleEditId"><div class="form-grid">
 <div class="field full"><label>Client *</label><input name="client" list="schedClientList" required autocomplete="off" placeholder="Pick or type a client"><datalist id="schedClientList"></datalist></div>
@@ -386,6 +389,7 @@ function friendlyErr(e){
  if(/rate limit/i.test(m))return 'Too many attempts. Please wait a minute and try again.';
  if(/failed to fetch|network|load failed/i.test(m))return 'Could not reach the cloud. Check your connection — your data is safe on this device and will sync when you are back online.';
  return m}
+function friendlySyncError(err){return friendlyErr(err)}
 function setSyncMsg(t,kind){const el=document.getElementById('syncMsg');if(!el)return;el.textContent=t||'';el.className='sync-msg'+(t?' show':'')+(kind?' '+kind:'')}
 function renderSync(){
  const pill=document.getElementById('syncPill');if(!pill)return;
@@ -428,6 +432,8 @@ function handleSession(session){
 }
 function maybePull(){if(!cloud.user||cloud.timer||document.hidden)return;if(Date.now()-cloud.lastPull<15000)return;runSync(cloudPull)}
 function openSyncModal(){
+ if(recoveryMode){openModal('syncModal');return}
+ document.getElementById('syncModalTitle').textContent='Coach Cloud Sync';
  document.getElementById('syncForm').classList.toggle('hidden',!!cloud.user);
  document.getElementById('syncAccount').classList.toggle('hidden',!cloud.user);
  document.getElementById('syncAccountEmail').textContent=cloud.user?cloud.user.email:'';
@@ -459,13 +465,76 @@ async function syncAuth(mode){
  }catch(e){setSyncMsg(friendlyErr(e),'err')}
  finally{btns.forEach(b=>b.disabled=false);document.getElementById('syncPassword').value=''}
 }
+
+/* ===== Forgot password / Set New Password ===== */
+let recoveryMode=false;
+const RECOVERY_URL=/(^|[#&?])type=recovery(&|$)/.test(location.hash+'&'+location.search);
+function setRecoveryMode(on){
+ recoveryMode=on;
+ const signed=!!cloud.user;
+ document.getElementById('syncModalTitle').textContent=on?'Set New Password':'Coach Cloud Sync';
+ document.getElementById('syncResetForm').classList.toggle('hidden',!on);
+ document.getElementById('syncForm').classList.toggle('hidden',on||signed);
+ document.getElementById('syncAccount').classList.toggle('hidden',on||!signed);
+}
+async function forgotPassword(){
+ if(!supabaseClient){setSyncMsg('Cloud sync is unavailable right now (the Supabase library could not load).','err');return}
+ const inp=document.getElementById('syncEmailInput');
+ if(!inp.value.trim())inp.value='jamsouther@gmail.com';
+ const email=inp.value.trim();
+ const btn=document.getElementById('syncForgotBtn');btn.disabled=true;
+ setSyncMsg('Sending reset link…','');
+ try{
+  const redirectTo=(location.origin&&location.origin!=='null'?location.origin:'')+location.pathname;
+  const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo});
+  if(error){setSyncMsg(friendlySyncError(error),'err');return}
+  setSyncMsg('Reset link sent to '+email+'. Open that email and click the link to set your new password.','ok');
+ }catch(e){setSyncMsg(friendlySyncError(e),'err')}
+ finally{btn.disabled=false}
+}
+function openRecovery(){
+ setRecoveryMode(true);
+ document.getElementById('syncNewPassword').value='';document.getElementById('syncConfirmPassword').value='';
+ setSyncMsg('','');
+ openModal('syncModal');
+ setTimeout(()=>document.getElementById('syncNewPassword').focus(),50);
+}
+async function saveNewPassword(){
+ const pw=document.getElementById('syncNewPassword').value,cf=document.getElementById('syncConfirmPassword').value;
+ if(pw.length<6){setSyncMsg('Password is too short — use at least 6 characters.','err');return}
+ if(pw!==cf){setSyncMsg('The two passwords do not match. Please type the same password in both boxes.','err');return}
+ if(!supabaseClient){setSyncMsg('Cloud sync is unavailable right now (the Supabase library could not load).','err');return}
+ const btn=document.getElementById('syncSaveNewBtn');btn.disabled=true;
+ setSyncMsg('Saving your new password…','');
+ try{
+  const {data,error}=await supabaseClient.auth.updateUser({password:pw});
+  if(error){setSyncMsg(friendlySyncError(error),'err');return}
+  setRecoveryMode(false);
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  closeModal('syncModal');
+  toast('New password saved! Syncing your hub now…');
+  let session=null;
+  try{const r=await supabaseClient.auth.getSession();session=r&&r.data&&r.data.session}catch(e){}
+  if(!session&&data&&data.user)session={user:data.user};
+  if(session){cloud.user=null;await handleSession(session);cloud.lastPull=0;await runSync(cloudPull)}
+ }catch(e){setSyncMsg(friendlySyncError(e),'err')}
+ finally{btn.disabled=false;document.getElementById('syncNewPassword').value='';document.getElementById('syncConfirmPassword').value=''}
+}
+function cancelRecovery(){setRecoveryMode(false);setSyncMsg('','');closeModal('syncModal')}
+function initRecovery(){
+ document.getElementById('syncForgotBtn').addEventListener('click',forgotPassword);
+ document.getElementById('syncResetForm').addEventListener('submit',e=>{e.preventDefault();saveNewPassword()});
+ document.getElementById('syncResetCancelBtn').addEventListener('click',cancelRecovery);
+ if(RECOVERY_URL&&supabaseClient)setTimeout(openRecovery,300);
+}
 function initSync(){
  renderSync();
  document.getElementById('syncForm').addEventListener('submit',e=>{e.preventDefault();syncAuth('in')});
  document.getElementById('syncSignUpBtn').addEventListener('click',()=>syncAuth('up'));
+ initRecovery();
  if(!supabaseClient)return;
  supabaseClient.auth.getSession().then(r=>handleSession(r&&r.data&&r.data.session)).catch(()=>{});
- supabaseClient.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(ev==='SIGNED_OUT')handleSession(null);else if(session)handleSession(session)},0)});
+ supabaseClient.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(ev==='PASSWORD_RECOVERY'){if(session)handleSession(session);openRecovery();return}if(ev==='SIGNED_OUT')handleSession(null);else if(session)handleSession(session)},0)});
  window.addEventListener('focus',maybePull);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybePull()});
 }
