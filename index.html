@@ -63,6 +63,23 @@ body.print-invoice #invoiceBuilder{border:0;box-shadow:none;padding:0;grid-colum
 .cal-tip{font-size:12px;margin:12px 0 0}
 .section-head{flex-wrap:wrap}
 @media(max-width:639px){#gcalFrame{height:540px}.cal-strip{flex-direction:column}}
+
+.sched-card{margin-bottom:6px}
+.sched-list{display:grid;gap:10px}
+.sched-item{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:13px;padding:12px 14px;background:#fff}
+.sched-item.canceled{opacity:.72}
+.sched-main{min-width:0;flex:1 1 240px}
+.sched-main strong{display:block;font-size:16px}
+.sched-when{color:var(--muted);font-size:13px;margin-top:2px}
+.sched-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:7px}
+.sched-rate{font-weight:700;color:var(--sage)}
+.pill.sched{background:#e3ecf5;color:#2f5578}.pill.done{background:#dcefe0;color:#2f6b3d}.pill.canceled{background:#eeeeea;color:#6f786f}.pill.billed{background:#f3e8d6;color:#8a5f2b}.pill.paidok{background:#dcefe0;color:#2f6b3d;padding:7px 11px}
+.sched-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.sched-actions button,.sched-actions a{border:0;background:var(--sage2);color:var(--sage);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;text-decoration:none;display:inline-block}
+.sched-actions .go{background:var(--sage);color:#fff}.sched-actions .gold{background:#f3e8d6;color:#8a5f2b}.sched-actions .danger{background:#f6e3df;color:#9b3a2e}
+.sched-notes{flex:1 1 100%;font-size:13px;color:var(--muted);margin:0}
+.rate-row{display:flex;gap:6px;align-items:center}.rate-row .btn{padding:9px 11px}.rate-row input{flex:1;min-width:0}
+@media(max-width:520px){.sched-actions{justify-content:flex-start;width:100%}}
 </style>
 <script>if(location.hash.indexOf('#client-view=')===0)document.documentElement.classList.add('portal-mode');</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -109,6 +126,7 @@ if (!document.documentElement.classList.contains('portal-mode')) {
       <div class="card stat"><div class="muted">Programs</div><div class="num" id="statPrograms">1</div><div class="hint">Foundational template ready</div></div>
       <div class="card wide"><h2>Recent training activity</h2><div id="recentActivity" class="empty">Your completed workouts will appear here.</div></div>
       <div class="card narrow"><h2>Quick start</h2><div class="list"><button class="btn" onclick="openClientModal()">＋ Add a client profile</button><button class="btn" onclick="openWorkoutModal()">＋ Record a workout</button><button class="btn" onclick="showPage('progress')">＋ Add measurements</button><button class="btn" onclick="showPage('logs')">Print a training log →</button><button class="btn" onclick="showPage('calendar')">View Calendar →</button></div></div>
+      <div class="card full" id="upcomingCard"><div class="section-head" style="margin:0 0 12px"><h2 style="font:22px Georgia,serif;margin:0">Upcoming Sessions</h2><div class="actions no-print"><button class="btn primary" onclick="openScheduleModal()">＋ Book session</button><button class="btn" onclick="showPage('calendar')">View schedule →</button></div></div><div id="dashUpcoming"></div></div>
       <div class="card full" id="booking">
         <div class="eyebrow">Now accepting appointments</div>
         <h2>Book Your Personal Training Session</h2>
@@ -124,7 +142,12 @@ if (!document.documentElement.classList.contains('portal-mode')) {
     </div>
   </section>
   <section id="calendar" class="page hidden">
-    <div class="section-head"><h2>Schedule &amp; Calendar</h2><div class="actions no-print"><a class="btn primary" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Personal+Training+%E2%80%94+&amp;location=Blue+Ridge+Fitness%2C+521+Mount+Lebanon+Church+Road%2C+Greer%2C+SC+29651" target="_blank" rel="noopener noreferrer" style="text-decoration:none">＋ New PT Session</a><a class="btn" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Google Calendar</a></div></div>
+    <div class="card sched-card" id="scheduler">
+      <div class="section-head" style="margin:0 0 12px"><div><h2 style="font:24px Georgia,serif;margin:0">Built-in Session Scheduler</h2><p class="muted" style="margin:4px 0 0;font-size:13px">Book sessions here, then tap <strong>Complete &amp; Bill</strong> to add them to Invoices &amp; Payments. Syncs to your iPhone and computer with Cloud Sync.</p></div><div class="actions no-print"><button class="btn primary" onclick="openScheduleModal()">＋ Book Session</button><a class="btn" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Google Calendar</a></div></div>
+      <div class="toolbar no-print"><div class="seg" id="schedFilter"><button type="button" data-sfilter="upcoming" class="on">Upcoming</button><button type="button" data-sfilter="all">All</button><button type="button" data-sfilter="done">Completed / Canceled</button></div><div class="field"><label for="schedFilterClient">Client</label><select id="schedFilterClient"><option value="">All clients</option></select></div></div>
+      <div id="schedList" class="sched-list"></div>
+    </div>
+    <div class="section-head" style="margin-top:26px"><h2>Google Calendar View</h2><div class="actions no-print"><a class="btn" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Personal+Training+%E2%80%94+&amp;location=Blue+Ridge+Fitness%2C+521+Mount+Lebanon+Church+Road%2C+Greer%2C+SC+29651" target="_blank" rel="noopener noreferrer" style="text-decoration:none">＋ New PT Session</a><a class="btn" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Google Calendar</a></div></div>
     <div class="card">
       <div class="cal-strip"><div><strong>Standing hours:</strong> Mon 1:00–5:00 PM ET · Tue–Fri 4:00–7:00 PM ET</div><div class="muted">Synced with jamsouther@gmail.com (private — visible only when signed into your Google account)</div></div>
       <div class="seg no-print" id="calViews" role="group" aria-label="Calendar view"><button type="button" data-mode="WEEK">Week</button><button type="button" data-mode="MONTH">Month</button><button type="button" data-mode="AGENDA">Agenda</button></div>
@@ -187,13 +210,21 @@ if (!document.documentElement.classList.contains('portal-mode')) {
 <form id="syncForm"><div class="form-grid"><div class="field full"><label for="syncEmailInput">Email</label><input id="syncEmailInput" type="email" placeholder="jamsouther@gmail.com" autocomplete="username"></div><div class="field full"><label for="syncPassword">Password</label><input id="syncPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password"></div></div>
 <div class="actions" style="margin-top:16px"><button class="btn primary" id="syncSignInBtnModal">Sign In</button><button type="button" class="btn" id="syncSignUpBtn">Create Coach Account</button></div></form>
 <div id="syncMsg" class="sync-msg" role="status" aria-live="polite"></div></div></div>
+<div class="modal" id="scheduleModal"><div class="dialog"><div class="dialog-head"><h2 id="scheduleModalTitle">Book PT session</h2><button class="close" onclick="closeModal('scheduleModal')">×</button></div><form id="scheduleForm"><input type="hidden" name="editId" id="scheduleEditId"><div class="form-grid">
+<div class="field full"><label>Client *</label><input name="client" list="schedClientList" required autocomplete="off" placeholder="Pick or type a client"><datalist id="schedClientList"></datalist></div>
+<div class="field"><label>Date *</label><input name="date" type="date" required></div><div class="field"><label>Start time *</label><input name="time" type="time" required></div>
+<div class="field"><label>Duration (min)</label><input name="duration" type="number" min="5" step="5" value="45" inputmode="numeric"></div>
+<div class="field"><label>Rate ($)</label><div class="rate-row"><button type="button" class="btn rate-btn" data-rate="35">$35</button><button type="button" class="btn rate-btn" data-rate="45">$45</button><input name="rate" type="number" step=".01" min="0" inputmode="decimal" placeholder="35"></div></div>
+<div class="field"><label>Status</label><select name="status"><option>Scheduled</option><option>Completed</option><option>Canceled</option></select></div>
+<div class="field full"><label>Notes</label><textarea name="notes" placeholder="Focus, location notes, reminders..."></textarea></div></div>
+<div class="actions" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal('scheduleModal')">Cancel</button><button class="btn primary" id="scheduleSaveBtn">Book session</button></div></form></div></div>
 <div id="clientPortal" class="portal"></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 const KEY='jamieHubV1';
 const PORTAL=readPortal();
-let db=PORTAL?{clients:[],workouts:[],progress:[],invoices:[]}:load();
-function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}d=d&&typeof d==='object'?d:{};d.clients=d.clients||[];d.workouts=d.workouts||[];d.progress=d.progress||[];if(!Array.isArray(d.invoices)){d.invoices=seedInvoices();try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}return d}
+let db=PORTAL?{clients:[],workouts:[],progress:[],invoices:[],schedule:[]}:load();
+function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}d=d&&typeof d==='object'?d:{};d.clients=d.clients||[];d.workouts=d.workouts||[];d.progress=d.progress||[];if(!Array.isArray(d.schedule))d.schedule=[];if(!Array.isArray(d.invoices)){d.invoices=seedInvoices();try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}return d}
 function save(){if(PORTAL)return;db.updatedAt=new Date().toISOString();localStorage.setItem(KEY,JSON.stringify(db));renderAll();scheduleCloudPush()}
 function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&'+'quot;',"'":'&#39;'}[c]))}
@@ -218,7 +249,7 @@ let cl=document.getElementById('clientList');cl.innerHTML=db.clients.length?db.c
 let w=[...db.workouts].sort((a,b)=>b.date.localeCompare(a.date));document.getElementById('recentActivity').innerHTML=w.length?'<div class="list">'+w.slice(0,5).map(x=>'<div class="list-row"><div><strong>'+esc(nameFor(x.clientId))+'</strong><small>'+esc(x.date)+' • '+esc(x.focus||x.session||'Workout')+'</small></div><span class="pill">'+x.exercises.length+' exercises</span></div>').join('')+'</div>':'<div class="empty">Your completed workouts will appear here.</div>';
 document.getElementById('programWorkoutList').innerHTML=w.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Client</th><th>Session</th><th>Exercises</th></tr></thead><tbody>'+w.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(nameFor(x.clientId))+'</td><td>'+esc(x.session||x.focus||'Workout')+'</td><td>'+x.exercises.length+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No workouts recorded yet.</div>';
 renderProgress();
-clientOptions('logClient',document.getElementById('logClient').value);renderLog();renderInvoices()}
+clientOptions('logClient',document.getElementById('logClient').value);renderLog();renderInvoices();renderSchedule();renderDashUpcoming()}
 function addEditExercise(ex={}){let row=document.createElement('div');row.className='exercise';row.innerHTML='<div class="field"><label>Exercise</label><input class="ex-name" placeholder="Exercise name" value="'+esc(ex.name||'')+'"></div><div class="field"><label>Sets</label><input class="ex-sets" type="number" min="1" placeholder="3" value="'+esc(ex.sets||'')+'"></div><div class="field"><label>Reps</label><input class="ex-reps" placeholder="10" value="'+esc(ex.reps||'')+'"></div><div class="field weight"><label>Weight (lb)</label><input class="ex-weight" type="number" min="0" step=".5" placeholder="Used" value="'+esc(ex.weight||'')+'"></div><div class="field note"><label>Notes (optional)</label><input class="ex-note" placeholder="Cues, modifications..." value="'+esc(ex.note||'')+'"></div>';document.getElementById('editExerciseRows').appendChild(row)}
 function editWorkout(wid){let w=db.workouts.find(x=>x.id===wid);if(!w)return;let f=document.getElementById('editWorkoutForm');f.reset();f.elements.id.value=w.id;f.elements.date.value=w.date||today();f.elements.session.value=w.session||'';f.elements.focus.value=w.focus||'';f.elements.notes.value=w.notes||'';let rows=document.getElementById('editExerciseRows');rows.innerHTML='';(w.exercises||[]).forEach(x=>addEditExercise(x));if(!w.exercises?.length)addEditExercise();openModal('editWorkoutModal')}
 document.getElementById('editWorkoutForm').addEventListener('submit',e=>{e.preventDefault();let f=e.target,w=db.workouts.find(x=>x.id===f.elements.id.value);if(!w)return;w.date=f.elements.date.value;w.session=f.elements.session.value;w.focus=f.elements.focus.value;w.notes=f.elements.notes.value;w.exercises=[...document.querySelectorAll('#editExerciseRows .exercise')].map(r=>({name:r.querySelector('.ex-name').value,sets:r.querySelector('.ex-sets').value,reps:r.querySelector('.ex-reps').value,weight:r.querySelector('.ex-weight').value,note:r.querySelector('.ex-note').value})).filter(x=>x.name.trim());save();closeModal('editWorkoutModal');toast('Workout changes saved.')});
@@ -298,7 +329,7 @@ document.getElementById('invoices').addEventListener('click',e=>{const b=e.targe
  const act=b.dataset.act;
  if(act==='edit'){editSession(b.dataset.id);return}
  if(act==='toggle'){const i=db.invoices.find(x=>x.id===b.dataset.id);if(i){i.status=isPaid(i)?'Unpaid':'Paid';save();toast(i.status==='Paid'?'Marked paid.':'Marked unpaid.')}}
- else if(act==='del'){if(confirm('Delete this session?')){db.invoices=db.invoices.filter(x=>x.id!==b.dataset.id);save();toast('Session deleted.')}}
+ else if(act==='del'){if(confirm('Delete this session?')){db.invoices=db.invoices.filter(x=>x.id!==b.dataset.id);db.schedule.forEach(s=>{if(s.invoiceId===b.dataset.id)s.invoiceId=null});save();toast('Session deleted.')}}
  else if(act==='invoice'){document.getElementById('invClient').value=b.dataset.client;document.getElementById('invScope').value='unpaid';renderInvoicePreview();document.getElementById('invoiceBuilder').scrollIntoView({behavior:'smooth',block:'start'})}});
 document.getElementById('invFilterClient').addEventListener('change',renderInvoices);
 ['invClient','invScope'].forEach(i=>document.getElementById(i).addEventListener('change',renderInvoicePreview));
@@ -342,7 +373,7 @@ function renderPortal(){
 /* ===== Cloud Sync (Supabase) — coach mode only ===== */
 const SYNC_LABELS={local:'Local only',syncing:'Syncing…',synced:'Cloud synced',needed:'Sync needed',setup:'Setup needed'};
 const cloud={user:null,state:'local',timer:null,lastPull:0,chain:Promise.resolve(),error:''};
-function normalizeDb(d){d=d&&typeof d==='object'?d:{};['clients','workouts','progress','invoices'].forEach(k=>{if(!Array.isArray(d[k]))d[k]=[]});return d}
+function normalizeDb(d){d=d&&typeof d==='object'?d:{};['clients','workouts','progress','invoices','schedule'].forEach(k=>{if(!Array.isArray(d[k]))d[k]=[]});return d}
 function isEmptyData(d){return !d||typeof d!=='object'||Object.keys(d).length===0}
 function isMissingTable(e){const s=((e&&e.code)||'')+' '+((e&&e.message)||'');return /PGRST205|42P01|schema cache|does not exist|could not find the table/i.test(s)}
 function friendlyErr(e){
@@ -454,6 +485,73 @@ function initCalendar(){
  document.querySelectorAll('#calViews button').forEach(b=>b.addEventListener('click',()=>setCalendarMode(b.dataset.mode)));
 }
 function ensureCalendar(){if(PORTAL||calLoaded)return;setCalendarMode(calMode||(window.innerWidth<640?'AGENDA':'WEEK'))}
+
+/* ===== Built-in Session Scheduler (db.schedule) ===== */
+let schedFilter='upcoming';
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function schedKey(s){return (s.date||'')+'T'+(s.time||'00:00')}
+function fmtTime(t){const m=/^(\d{1,2}):(\d{2})/.exec(t||'');if(!m)return '';let hr=+m[1];const ap=hr>=12?'PM':'AM';hr=hr%12||12;return hr+':'+m[2]+' '+ap}
+function fmtSchedWhen(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s.date||'');const d=m?DOW[new Date(+m[1],+m[2]-1,+m[3]).getDay()]+', '+MONTHS[+m[2]-1]+' '+(+m[3]):(s.date||'');return d+(s.time?' · '+fmtTime(s.time):'')+' ('+(Number(s.duration)||45)+' min)'}
+function rateLabel(r){const n=Number(r)||0;return Number.isInteger(n)?'$'+n:money(n)}
+function linkedInvoice(s){return s.invoiceId?db.invoices.find(i=>i.id===s.invoiceId)||null:null}
+function schedClients(){return [...new Set([...db.schedule.map(s=>s.client),...db.invoices.map(i=>i.client),...db.clients.map(c=>c.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b))}
+function gcalUrl(s){
+ const start=(s.date||today()).replace(/-/g,'')+'T'+(s.time||'16:00').replace(':','')+'00';
+ const [hh,mm]=(s.time||'16:00').split(':').map(Number);const endMin=hh*60+mm+(Number(s.duration)||45);
+ const endDay=Math.floor(endMin/1440),em=endMin%1440;
+ const d=new Date(+(s.date||today()).slice(0,4),+(s.date||today()).slice(5,7)-1,+(s.date||today()).slice(8,10)+endDay);
+ const end=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'T'+String(Math.floor(em/60)).padStart(2,'0')+String(em%60).padStart(2,'0')+'00';
+ const q=new URLSearchParams({action:'TEMPLATE',text:'Personal Training — '+(s.client||''),dates:start+'/'+end,ctz:'America/New_York',location:'Blue Ridge Fitness, 521 Mount Lebanon Church Road, Greer, SC 29651'});
+ if(s.notes)q.set('details',s.notes);
+ return 'https://calendar.google.com/calendar/render?'+q.toString()
+}
+function schedItemHtml(s,compact){
+ const inv=linkedInvoice(s),st=s.status||'Scheduled';
+ const stPill='<span class="pill '+(st==='Completed'?'done':st==='Canceled'?'canceled':'sched')+'">'+esc(st)+'</span>';
+ let acts='';
+ if(!compact){
+  if(!inv&&st!=='Canceled')acts+='<button class="go" data-sact="bill" data-id="'+esc(s.id)+'">Complete &amp; Bill</button>';
+  if(inv)acts+=isPaid(inv)?'<span class="pill paidok">Paid ✓</span>':'<button class="go" data-sact="paid" data-id="'+esc(s.id)+'">Mark Paid</button>';
+  acts+='<button data-sact="edit" data-id="'+esc(s.id)+'">Edit</button><a href="'+esc(gcalUrl(s))+'" target="_blank" rel="noopener noreferrer">Google Cal</a><button class="danger" data-sact="del" data-id="'+esc(s.id)+'">Delete</button>';
+ }
+ return '<div class="sched-item'+(st==='Canceled'?' canceled':'')+'"><div class="sched-main"><strong>'+esc(s.client)+'</strong><div class="sched-when">'+esc(fmtSchedWhen(s))+'</div><div class="sched-meta"><span class="sched-rate">'+esc(rateLabel(s.rate))+'</span>'+stPill+(inv?'<span class="pill billed">Billed'+(isPaid(inv)?' · Paid':' · Unpaid')+'</span>':'')+'</div></div>'+(acts?'<div class="sched-actions no-print">'+acts+'</div>':'')+(s.notes&&!compact?'<p class="sched-notes">'+esc(s.notes)+'</p>':'')+'</div>'
+}
+function renderSchedule(){
+ const list=document.getElementById('schedList');if(!list)return;
+ const fc=document.getElementById('schedFilterClient');fillSelect(fc,[...new Set(db.schedule.map(s=>s.client))].sort((a,b)=>a.localeCompare(b)),'All clients');
+ document.querySelectorAll('#schedFilter button').forEach(b=>b.classList.toggle('on',b.dataset.sfilter===schedFilter));
+ const t=today();
+ let arr=db.schedule.filter(s=>!fc.value||s.client===fc.value);
+ if(schedFilter==='upcoming')arr=arr.filter(s=>(s.status||'Scheduled')==='Scheduled'&&(s.date||'')>=t).sort((a,b)=>schedKey(a).localeCompare(schedKey(b)));
+ else if(schedFilter==='done')arr=arr.filter(s=>s.status==='Completed'||s.status==='Canceled').sort((a,b)=>schedKey(b).localeCompare(schedKey(a)));
+ else arr=[...arr].sort((a,b)=>schedKey(a).localeCompare(schedKey(b)));
+ const empty={upcoming:'No upcoming sessions. Tap ＋ Book Session to schedule one.',all:'No sessions booked yet. Tap ＋ Book Session to get started.',done:'No completed or canceled sessions yet.'}[schedFilter];
+ list.innerHTML=arr.length?arr.map(s=>schedItemHtml(s,false)).join(''):'<div class="empty">'+empty+'</div>';
+ document.getElementById('schedClientList').innerHTML=schedClients().map(n=>'<option value="'+esc(n)+'">').join('');
+}
+function renderDashUpcoming(){
+ const el=document.getElementById('dashUpcoming');if(!el)return;
+ const t=today();
+ const arr=db.schedule.filter(s=>(s.status||'Scheduled')==='Scheduled'&&(s.date||'')>=t).sort((a,b)=>schedKey(a).localeCompare(schedKey(b))).slice(0,3);
+ el.innerHTML=arr.length?'<div class="sched-list">'+arr.map(s=>schedItemHtml(s,true)).join('')+'</div>':'<div class="empty">No upcoming sessions booked. Tap ＋ Book session to add one.</div>'
+}
+function openScheduleModal(){const f=document.getElementById('scheduleForm');f.reset();document.getElementById('scheduleEditId').value='';document.getElementById('scheduleModalTitle').textContent='Book PT session';document.getElementById('scheduleSaveBtn').textContent='Book session';f.elements.date.value=today();f.elements.time.value='16:00';f.elements.duration.value='45';f.elements.status.value='Scheduled';document.getElementById('schedClientList').innerHTML=schedClients().map(n=>'<option value="'+esc(n)+'">').join('');openModal('scheduleModal');f.elements.client.focus()}
+function editSchedule(sid){const s=db.schedule.find(x=>x.id===sid);if(!s)return;openScheduleModal();const f=document.getElementById('scheduleForm');document.getElementById('scheduleEditId').value=s.id;f.elements.client.value=s.client||'';f.elements.date.value=s.date||today();f.elements.time.value=s.time||'16:00';f.elements.duration.value=s.duration||45;f.elements.rate.value=s.rate??'';f.elements.status.value=s.status||'Scheduled';f.elements.notes.value=s.notes||'';document.getElementById('scheduleModalTitle').textContent='Edit scheduled session';document.getElementById('scheduleSaveBtn').textContent='Save changes'}
+document.getElementById('scheduleForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target.elements;const client=f.client.value.trim();if(!client)return;
+ const data={client,date:f.date.value,time:f.time.value||'16:00',duration:Number(f.duration.value)||45,rate:Number(f.rate.value)||0,status:['Scheduled','Completed','Canceled'].includes(f.status.value)?f.status.value:'Scheduled',notes:f.notes.value.trim()};
+ const ex=f.editId.value?db.schedule.find(x=>x.id===f.editId.value):null;
+ if(ex){Object.assign(ex,data);const inv=linkedInvoice(ex);if(inv){inv.client=data.client;inv.rate=data.rate}}
+ else db.schedule.push(Object.assign({id:id(),invoiceId:null},data));
+ save();closeModal('scheduleModal');toast(ex?'Scheduled session updated.':'Session booked.')});
+document.getElementById('scheduleModal').addEventListener('click',e=>{const b=e.target.closest('.rate-btn');if(b)document.getElementById('scheduleForm').elements.rate.value=b.dataset.rate});
+document.getElementById('schedFilter').addEventListener('click',e=>{const b=e.target.closest('[data-sfilter]');if(b){schedFilter=b.dataset.sfilter;renderSchedule()}});
+document.getElementById('schedFilterClient').addEventListener('change',renderSchedule);
+document.getElementById('schedList').addEventListener('click',e=>{const b=e.target.closest('[data-sact]');if(!b)return;const s=db.schedule.find(x=>x.id===b.dataset.id);if(!s)return;const act=b.dataset.sact;
+ if(act==='edit'){editSchedule(s.id);return}
+ if(act==='bill'){if(linkedInvoice(s)){toast('This session is already billed.');return}const inv={id:id(),client:s.client,date:s.date,desc:'Personal Training (45 min)'.replace('45',String(Number(s.duration)||45)),rate:Number(s.rate)||0,status:'Unpaid'};db.invoices.push(inv);s.invoiceId=inv.id;s.status='Completed';save();toast('Session completed and added to Invoices & Payments.');return}
+ if(act==='paid'){const inv=linkedInvoice(s);if(inv){inv.status='Paid';save();toast('Linked invoice marked paid.')}return}
+ if(act==='del'){if(confirm('Delete this scheduled session?'+(s.invoiceId?' Its invoice in Invoices & Payments will be kept.':''))){db.schedule=db.schedule.filter(x=>x.id!==s.id);save();toast('Scheduled session deleted.')}}
+});
 if(PORTAL){renderPortal();document.querySelectorAll('.shell,.modal,.portal iframe').forEach(n=>n.remove())}else{renderAll();initSync();initCalendar()}
 </script>
 </body>
