@@ -185,7 +185,7 @@ if (!document.documentElement.classList.contains('portal-mode')) {
       <div class="card full" id="invoiceBuilder">
         <div class="inv-controls no-print"><h2>Invoice builder</h2><p class="muted" style="margin-top:-6px">Pick a client and scope, then print or copy a clean invoice.</p>
           <div class="form-grid three"><div class="field"><label for="invClient">Client</label><select id="invClient"></select></div><div class="field"><label for="invScope">Scope</label><select id="invScope"><option value="unpaid">Unpaid balance</option><option value="all">All sessions</option><option value="paid">Paid receipt</option></select></div><div class="field"><label for="invNumber">Invoice # (optional)</label><input id="invNumber" placeholder="Auto-generated"></div><div class="field full"><label for="invNote">Payment terms / note</label><input id="invNote" value="Due upon receipt — Cash App or cash"></div></div>
-          <div class="actions" style="margin-top:14px"><button type="button" class="btn primary" onclick="printMode('invoice')">Print Invoice</button><button type="button" class="btn" onclick="copyInvoiceText()">Copy Text Invoice</button></div></div>
+          <div class="actions" style="margin-top:14px"><button type="button" class="btn primary" onclick="printMode('invoice')">Print Invoice</button><button type="button" class="btn" onclick="copyInvoiceText()">Copy Text Invoice</button><a class="btn primary" id="emailInvBtn" href="#" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none" onclick="return emailInvoiceClick(event)">✉ Email Invoice</a><a class="btn" id="emailInvMailBtn" href="#" style="display:inline-block;text-decoration:none;font-size:13px" onclick="return emailInvoiceClick(event,'mailto')">Use phone mail app</a></div><p class="muted" id="emailInvHint" style="font-size:12px;margin:8px 0 0">Tip: for the PDF with QR codes, use Print Invoice → Save as PDF and attach it.</p></div>
         <div id="invoicePrint"></div>
       </div>
     </div>
@@ -306,7 +306,8 @@ function payBlock(amt,o,zelle){o=o||{};const hasC=!!PAY.cashapp,hasZ=zelle!==und
  if(hasZ)html+=zelleBox(amt,o,z||{name:PAY.zelleName,phone:PAY.zelle,scan:PAY.zelleQr});
  return '<div class="paygrid'+(hasC&&hasZ?' two':'')+'">'+html+'</div>'}
 function payTextLines(amt,client){const L=[];if(PAY.cashapp){L.push('','Pay with Cash App: '+cashUrl(amt));if(client)L.push('Please include "'+client+' – PT" in the Cash App note.')}
- if(PAY.zelle){L.push('','Pay with Zelle: send to '+(PAY.zelleName||'')+' · '+PAY.zelle+(PAY.zelleQr?' (scan the Zelle QR code in your banking app)':''));if(Number(amt)>0)L.push('Amount: '+money(amt));if(client)L.push('Please include "'+client+' – PT" in the Zelle note.')}
+ if(PAY.zelle){L.push('','Pay with Zelle: send to '+(PAY.zelleName||'')+' · '+PAY.zelle);if(Number(amt)>0)L.push('Amount: '+money(amt));if(PAY.zelleQr)L.push('Zelle QR link: '+PAY.zelleQr);if(client)L.push('Please include "'+client+' – PT" in the Zelle note.')}
+ if(PAY.cashapp||PAY.zelle)L.push('','Cash is also accepted in person.');
  return L}
 function renderPayCard(){const el=document.getElementById('payCard');if(!el)return;const url=cashUrl(0);
  el.innerHTML='<h2>Pay Coach Jamie</h2><p class="muted">Clients can pay with Cash App or Zelle by scanning a QR code or using the links below.</p>'+payBlock(0,{button:true,size:140})
@@ -329,7 +330,7 @@ function renderInvoices(){
  const inv=db.invoices,paid=inv.filter(isPaid),unpaid=inv.filter(i=>!isPaid(i)),names=invClientNames();
  document.getElementById('invTotal').textContent=money(sumRate(inv));document.getElementById('invPaid').textContent=money(sumRate(paid));document.getElementById('invUnpaid').textContent=money(sumRate(unpaid));document.getElementById('invClients').textContent=names.length;
  const rows=names.map(n=>{const a=inv.filter(i=>i.client===n);return{n,count:a.length,paid:sumRate(a.filter(isPaid)),unpaid:sumRate(a.filter(i=>!isPaid(i))),total:sumRate(a)}});
- document.getElementById('invBalances').innerHTML=rows.length?'<table><thead><tr><th>Client</th><th>Sessions</th><th class="num-r">Paid</th><th class="num-r">Unpaid</th><th class="num-r">Total</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.n)+'</strong></td><td>'+r.count+'</td><td class="num-r">'+money(r.paid)+'</td><td class="num-r'+(r.unpaid>0?' owed':'')+'">'+money(r.unpaid)+'</td><td class="num-r">'+money(r.total)+'</td><td><div class="mini-actions"><button data-act="invoice" data-client="'+esc(r.n)+'">Invoice</button></div></td></tr>').join('')+'</tbody><tfoot><tr><td>Total</td><td>'+inv.length+'</td><td class="num-r">'+money(sumRate(paid))+'</td><td class="num-r">'+money(sumRate(unpaid))+'</td><td class="num-r">'+money(sumRate(inv))+'</td><td></td></tr></tfoot></table>':'<div class="empty">No sessions logged yet. Use + Add Session to begin.</div>';
+ document.getElementById('invBalances').innerHTML=rows.length?'<table><thead><tr><th>Client</th><th>Sessions</th><th class="num-r">Paid</th><th class="num-r">Unpaid</th><th class="num-r">Total</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.n)+'</strong></td><td>'+r.count+'</td><td class="num-r">'+money(r.paid)+'</td><td class="num-r'+(r.unpaid>0?' owed':'')+'">'+money(r.unpaid)+'</td><td class="num-r">'+money(r.total)+'</td><td><div class="mini-actions"><button data-act="invoice" data-client="'+esc(r.n)+'">Invoice</button><button data-act="email" data-client="'+esc(r.n)+'">✉ Email</button></div></td></tr>').join('')+'</tbody><tfoot><tr><td>Total</td><td>'+inv.length+'</td><td class="num-r">'+money(sumRate(paid))+'</td><td class="num-r">'+money(sumRate(unpaid))+'</td><td class="num-r">'+money(sumRate(inv))+'</td><td></td></tr></tfoot></table>':'<div class="empty">No sessions logged yet. Use + Add Session to begin.</div>';
  const fc=document.getElementById('invFilterClient');fillSelect(fc,names,'All clients');
  document.querySelectorAll('#invFilter button').forEach(b=>b.classList.toggle('on',b.dataset.filter===invFilter));
  let list=[...inv].filter(i=>(invFilter==='all'||(invFilter==='paid')===isPaid(i))&&(!fc.value||i.client===fc.value)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -352,6 +353,7 @@ function invoiceData(){
 }
 const INV_FROM='Jamie Souther (Coach Jamie · Personal Training)',INV_EMAIL='jamsouther@gmail.com',INV_LOC="Blue Ridge Fitness, 521 Mount Lebanon Church Road, Greer, SC 29651",INV_SOLE='Invoiced under Jamie Souther (Sole Proprietor · Personal Trainer Liability Insured)';
 function renderInvoicePreview(){
+ updateEmailLinks();
  const el=document.getElementById('invoicePrint');const d=invoiceData();
  if(!d.client){el.innerHTML='<div class="empty">Add a session to build an invoice.</div>';return}
  el.innerHTML='<div class="invoice-sheet"><div class="inv-top"><div><div class="inv-brand">Jamie\'s Personal Training Hub</div><div class="inv-tag">Strength • Progress • Confidence</div></div><div class="inv-title"><div class="inv-word">'+d.title+'</div><div>'+esc(d.num)+'</div><div>Date: '+esc(fmtDate(d.date))+'</div></div></div>'
@@ -371,6 +373,19 @@ function invoiceText(){
  if(d.balance>0)payTextLines(d.balance,d.client).forEach(x=>L.push(x));
  L.push('',INV_SOLE);return L.join('\n')
 }
+/* ===== Email Invoice (opens a pre-filled draft for Coach Jamie to review and send) ===== */
+function clientEmailFor(name){const n=String(name||'').trim().toLowerCase();const c=db.clients.find(x=>String(x.name||'').trim().toLowerCase()===n);return c&&c.email?String(c.email).trim():''}
+function invoiceEmailParts(){const d=invoiceData();if(!d.client)return null;const t=invoiceText();
+ const first=(d.client.trim().split(/\s+/)[0]||d.client);
+ const body='Hi '+first+',\n\nThank you for training with me! Here is your invoice:\n\n'+t+'\n\nCoach Jamie\nJamie\'s Personal Training Hub\nStrength · Progress · Confidence';
+ return{to:clientEmailFor(d.client),subject:'Personal Training Invoice – '+d.client+' – Coach Jamie',body}}
+function invoiceEmailUrls(){const p=invoiceEmailParts();if(!p)return null;const e=encodeURIComponent;
+ return{gmail:'https://mail.google.com/mail/?view=cm&fs=1&to='+e(p.to)+'&su='+e(p.subject)+'&body='+e(p.body),mailto:'mailto:'+e(p.to)+'?subject='+e(p.subject)+'&body='+e(p.body),parts:p}}
+function updateEmailLinks(){const u=invoiceEmailUrls();const g=document.getElementById('emailInvBtn'),m=document.getElementById('emailInvMailBtn');if(!g||!m)return;
+ g.href=u?u.gmail:'#';m.href=u?u.mailto:'#';
+ const hint=document.getElementById('emailInvHint');if(hint)hint.textContent=(u?(u.parts.to?'Email to: '+u.parts.to+'. ':'No email saved for this client — add it in their Client Profile, or type it in the To field. '):'')+'Tip: for the PDF with QR codes, use Print Invoice → Save as PDF and attach it.'}
+function emailInvoiceClick(ev,kind){const u=invoiceEmailUrls();if(!u){ev.preventDefault();toast('Add a session first.');return false}updateEmailLinks();
+ if(kind==='mailto'){ev.preventDefault();location.href=u.mailto}return true}
 function copyInvoiceText(){const t=invoiceText();if(!t){toast('Add a session first.');return}copyText(t,'Text invoice copied.')}
 function openSessionModal(){const f=document.getElementById('sessionForm');f.reset();document.getElementById('sessionEditId').value='';document.getElementById('sessionModalTitle').textContent='Add session';document.getElementById('sessionSaveBtn').textContent='Save session';f.elements.date.value=today();f.elements.desc.value='Personal Training';openModal('sessionModal')}
 function editSession(sid){const s=db.invoices.find(x=>x.id===sid);if(!s)return;const f=document.getElementById('sessionForm');f.reset();document.getElementById('sessionEditId').value=s.id;f.elements.client.value=s.client||'';f.elements.date.value=s.date||today();f.elements.desc.value=s.desc||'';f.elements.rate.value=s.rate??'';f.elements.status.value=isPaid(s)?'Paid':'Unpaid';document.getElementById('sessionModalTitle').textContent='Edit session';document.getElementById('sessionSaveBtn').textContent='Save changes';openModal('sessionModal')}
@@ -380,7 +395,8 @@ document.getElementById('invoices').addEventListener('click',e=>{const b=e.targe
  if(act==='edit'){editSession(b.dataset.id);return}
  if(act==='toggle'){const i=db.invoices.find(x=>x.id===b.dataset.id);if(i){i.status=isPaid(i)?'Unpaid':'Paid';save();toast(i.status==='Paid'?'Marked paid.':'Marked unpaid.')}}
  else if(act==='del'){if(confirm('Delete this session?')){db.invoices=db.invoices.filter(x=>x.id!==b.dataset.id);db.schedule.forEach(s=>{if(s.invoiceId===b.dataset.id)s.invoiceId=null});save();toast('Session deleted.')}}
- else if(act==='invoice'){document.getElementById('invClient').value=b.dataset.client;document.getElementById('invScope').value='unpaid';renderInvoicePreview();document.getElementById('invoiceBuilder').scrollIntoView({behavior:'smooth',block:'start'})}});
+ else if(act==='email'){document.getElementById('invClient').value=b.dataset.client;document.getElementById('invScope').value='unpaid';renderInvoicePreview();const u=invoiceEmailUrls();if(!u){toast('Add a session first.');return}window.open(u.gmail,'_blank','noopener');document.getElementById('invoiceBuilder').scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(act==='invoice'){document.getElementById('invClient').value=b.dataset.client;document.getElementById('invScope').value='unpaid';renderInvoicePreview();document.getElementById('invoiceBuilder').scrollIntoView({behavior:'smooth',block:'start'})}});
 document.getElementById('invFilterClient').addEventListener('change',renderInvoices);
 ['invClient','invScope'].forEach(i=>document.getElementById(i).addEventListener('change',renderInvoicePreview));
 ['invNumber','invNote'].forEach(i=>document.getElementById(i).addEventListener('input',renderInvoicePreview));
